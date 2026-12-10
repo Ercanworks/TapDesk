@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Monitör ve önünde telefon. Güvenli alan: ortadaki 66x66 (21..87). -->
+<!-- Monitor with a phone in front of it. Safe zone: the middle 66x66 (21..87). -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <!-- Monitör -->
+    <!-- Monitor -->
     <path android:strokeColor="#F7F8F8" android:strokeWidth="4" android:strokeLineJoin="round"
         android:pathData="M31,33h40a3,3 0 0 1 3,3v26a3,3 0 0 1 -3,3h-40a3,3 0 0 1 -3,-3v-26a3,3 0 0 1 3,-3z" />
     <path android:strokeColor="#F7F8F8" android:strokeWidth="4" android:strokeLineCap="round"
         android:pathData="M51,65v8M42,74h18" />
-    <!-- Telefon -->
+    <!-- Phone -->
     <path android:fillColor="#5E6AD2"
         android:pathData="M66,47h12a4,4 0 0 1 4,4v24a4,4 0 0 1 -4,4h-12a4,4 0 0 1 -4,-4v-24a4,4 0 0 1 4,-4z" />
     <path android:strokeColor="#141516" android:strokeWidth="3"
