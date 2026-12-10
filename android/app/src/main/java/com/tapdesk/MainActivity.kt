@@ -115,7 +115,7 @@ class MainActivity : Activity() {
         val adres = alan(getString(R.string.adres_etiket), tercih.getString("adres", "")!!, InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI)
         // Yerel ağda ara: Tailscale olmadan aynı Wi-Fi'deki PC'yi bulur, dokununca adres ve port doldurulur.
         val sonuclar = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        lateinit var portAlani: EditText
+        lateinit var sifreAlani: EditText
         val araDugme = TextView(this).apply {
             text = getString(R.string.ara)
             textSize = 14f
@@ -147,11 +147,10 @@ class MainActivity : Activity() {
                         background = Renk.kutu(Renk.YUZEY, Renk.CIZGI, d)
                         setPadding((12 * d).toInt(), (10 * d).toInt(), (12 * d).toInt(), (10 * d).toInt())
                         setOnClickListener {
-                            adres.setText(pc.adres)
-                            portAlani.setText(pc.port.toString())
-                            // Yerel ağdaki PC'ye doğrudan bağlanılır.
-                            tsSecim.isChecked = false
-                            sonuclar.removeAllViews()
+                            // Kayıtlı ayarlara dokunmadan bu PC'ye doğrudan (Tailscale'siz) bağlanılır.
+                            startActivity(Intent(this@MainActivity, StreamActivity::class.java)
+                                .putExtra("adres", pc.adres).putExtra("port", pc.port)
+                                .putExtra("sifre", sifreAlani.text.toString()).putExtra("tailscale", false))
                         }
                     }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = (6 * d).toInt() })
                 }
@@ -161,8 +160,8 @@ class MainActivity : Activity() {
         kok.addView(sonuclar, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = (16 * d).toInt() })
 
         val port = alan(getString(R.string.port), tercih.getInt("port", 47800).toString(), InputType.TYPE_CLASS_NUMBER)
-        portAlani = port
         val sifre = alan(getString(R.string.sifre), tercih.getString("sifre", "")!!, InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
+        sifreAlani = sifre
         val hassasiyet = alan(getString(R.string.hassasiyet), tercih.getFloat("hassasiyet", 1.5f).toString(), InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL)
 
         // Kalite: tek dokunuşla kaydedilir. Otomatik, bağlantı durumuna göre basamak seçer.

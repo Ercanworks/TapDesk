@@ -451,11 +451,13 @@ class StreamActivity : Activity() {
         fun baslat() = thread(name = "akis") {
             try {
                 val t = getSharedPreferences("ayarlar", MODE_PRIVATE)
-                val adres = t.getString("adres", "")!!
-                val port = t.getInt("port", 47800)
-                val sifre = t.getString("sifre", "")!!
+                // "Ağda ara" ile seçilen PC adres, port ve şifreyi intent ile verir; kayıtlı ayarlar değişmez.
+                val ek = intent
+                val adres = ek.getStringExtra("adres") ?: t.getString("adres", "")!!
+                val port = ek.getIntExtra("port", t.getInt("port", 47800))
+                val sifre = ek.getStringExtra("sifre") ?: t.getString("sifre", "")!!
                 // Gömülü Tailscale: bağlantı tailnet'e açılan yerel tünel üzerinden gider.
-                val ts = t.getBoolean("tailscale", false)
+                val ts = ek.getBooleanExtra("tailscale", t.getBoolean("tailscale", false))
                 val sv = SEVIYELER[denetleyici.basamak]
                 val bit = sv.bitrate
                 val fps = sv.fps
