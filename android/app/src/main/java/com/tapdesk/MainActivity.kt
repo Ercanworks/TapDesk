@@ -19,249 +19,249 @@ import com.tapdesk.ts.tsbridge.Tsbridge
 import java.io.File
 import java.util.concurrent.Executors
 
-/** Bağlantı bilgilerinin girildiği ekran. */
+/** Screen where the connection details are entered. */
 class MainActivity : Activity() {
-    private val arkaPlan = Executors.newSingleThreadExecutor()
-    private val ana = Handler(Looper.getMainLooper())
-    private lateinit var tsSecim: CheckBox
-    private lateinit var tsDurum: TextView
-    private lateinit var girisDugme: TextView
-    private var girisAdresi = ""
-    @Volatile private var tsHazir = false
+    private val worker = Executors.newSingleThreadExecutor()
+    private val main = Handler(Looper.getMainLooper())
+    private lateinit var tsCheck: CheckBox
+    private lateinit var tsStatus: TextView
+    private lateinit var loginButton: TextView
+    private var loginUrl = ""
+    @Volatile private var tsReady = false
 
-    private val durumSorgu = object : Runnable {
+    private val statusPoll = object : Runnable {
         override fun run() {
-            if (tsSecim.isChecked) arkaPlan.execute { durumGuncelle() }
-            ana.postDelayed(this, 1500)
+            if (tsCheck.isChecked) worker.execute { refreshStatus() }
+            main.postDelayed(this, 1500)
         }
     }
 
     override fun onResume() {
         super.onResume()
-        ana.post(durumSorgu)
+        main.post(statusPoll)
     }
 
     override fun onPause() {
         super.onPause()
-        ana.removeCallbacks(durumSorgu)
+        main.removeCallbacks(statusPoll)
     }
 
-    /** Arka planda çalışır: gerekirse gömülü Tailscale'i başlatır, durumu ekrana yazar. */
-    private fun durumGuncelle() {
-        val (metin, adres) = try {
-            Tsbridge.baslat(File(filesDir, "tailscale").path, "tapdesk-phone")
-            val d = Tsbridge.durum()
-            val durum = d.substringBefore(' ')
+    /** Runs in the background: starts embedded Tailscale if needed and shows its status. */
+    private fun refreshStatus() {
+        val (message, address) = try {
+            Tsbridge.start(File(filesDir, "tailscale").path, "tapdesk-phone")
+            val d = Tsbridge.status()
+            val status = d.substringBefore(' ')
             val url = if (d.contains(' ')) d.substringAfter(' ') else ""
-            tsHazir = durum == "Running"
-            Pair(when (durum) {
-                "Running" -> getString(R.string.ts_bagli)
-                "NeedsLogin" -> getString(if (url.isEmpty()) R.string.ts_giris_bekleniyor else R.string.ts_giris_gerekli)
-                "NeedsMachineAuth" -> getString(R.string.ts_onay)
-                "Error" -> getString(R.string.ts_hata, url)
-                else -> getString(R.string.ts_basliyor)
-            }, if (durum == "NeedsLogin") url else "")
+            tsReady = status == "Running"
+            Pair(when (status) {
+                "Running" -> getString(R.string.ts_connected)
+                "NeedsLogin" -> getString(if (url.isEmpty()) R.string.ts_login_waiting else R.string.ts_login_needed)
+                "NeedsMachineAuth" -> getString(R.string.ts_approval)
+                "Error" -> getString(R.string.ts_error, url)
+                else -> getString(R.string.ts_starting)
+            }, if (status == "NeedsLogin") url else "")
         } catch (e: Exception) {
-            tsHazir = false
-            Pair(getString(R.string.ts_baslamadi, e.message), "")
+            tsReady = false
+            Pair(getString(R.string.ts_failed, e.message), "")
         }
         runOnUiThread {
-            tsDurum.text = metin
-            girisAdresi = adres
-            girisDugme.visibility = if (adres.isEmpty()) View.GONE else View.VISIBLE
+            tsStatus.text = message
+            loginUrl = address
+            loginButton.visibility = if (address.isEmpty()) View.GONE else View.VISIBLE
         }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val tercih = getSharedPreferences("ayarlar", MODE_PRIVATE)
+        val prefs = getSharedPreferences("settings", MODE_PRIVATE)
         val d = resources.displayMetrics.density
 
-        val kok = LinearLayout(this).apply {
+        val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding((24 * d).toInt(), (48 * d).toInt(), (24 * d).toInt(), (24 * d).toInt())
         }
-        kok.addView(TextView(this).apply {
+        root.addView(TextView(this).apply {
             text = "TapDesk"
             textSize = 20f
-            setTextColor(Renk.YAZI)
+            setTextColor(Colors.TEXT)
             setPadding(0, 0, 0, (24 * d).toInt())
         })
 
-        fun alan(etiket: String, deger: String, tur: Int): EditText {
-            kok.addView(TextView(this).apply {
-                text = etiket
+        fun field(label: String, value: String, kind: Int): EditText {
+            root.addView(TextView(this).apply {
+                text = label
                 textSize = 13f
-                setTextColor(Renk.YAZI_SOLUK)
+                setTextColor(Colors.TEXT_DIM)
             })
             val e = EditText(this).apply {
-                setText(deger)
-                inputType = tur
+                setText(value)
+                inputType = kind
                 textSize = 15f
-                setTextColor(Renk.YAZI)
+                setTextColor(Colors.TEXT)
                 setSingleLine()
-                // setSingleLine giriş türünün gizleme ayarını sıfırlar; şifre alanında yeniden açılır.
-                if (tur and InputType.TYPE_MASK_VARIATION == InputType.TYPE_TEXT_VARIATION_PASSWORD)
+                // setSingleLine resets the input type's masking; turn it back on for the password field.
+                if (kind and InputType.TYPE_MASK_VARIATION == InputType.TYPE_TEXT_VARIATION_PASSWORD)
                     transformationMethod = android.text.method.PasswordTransformationMethod.getInstance()
-                background = Renk.kutu(Renk.YUZEY, Renk.CIZGI, d)
+                background = Colors.box(Colors.SURFACE, Colors.LINE, d)
                 setPadding((12 * d).toInt(), (10 * d).toInt(), (12 * d).toInt(), (10 * d).toInt())
             }
-            kok.addView(e, LinearLayout.LayoutParams(-1, -2).apply {
+            root.addView(e, LinearLayout.LayoutParams(-1, -2).apply {
                 topMargin = (6 * d).toInt(); bottomMargin = (16 * d).toInt()
             })
             return e
         }
 
-        val adres = alan(getString(R.string.adres_etiket), tercih.getString("adres", "")!!, InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI)
-        // Yerel ağda ara: Tailscale olmadan aynı Wi-Fi'deki PC'yi bulur, dokununca adres ve port doldurulur.
-        val sonuclar = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        lateinit var sifreAlani: EditText
-        val araDugme = TextView(this).apply {
-            text = getString(R.string.ara)
+        val address = field(getString(R.string.address_label), prefs.getString("address", "")!!, InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI)
+        // Search network: finds PCs on the same Wi-Fi without Tailscale; tapping one connects to it.
+        val results = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        lateinit var passwordField: EditText
+        val searchButton = TextView(this).apply {
+            text = getString(R.string.search)
             textSize = 14f
             gravity = Gravity.CENTER
-            setTextColor(Renk.YAZI)
-            background = Renk.kutu(Renk.YUZEY, Renk.CIZGI, d)
+            setTextColor(Colors.TEXT)
+            background = Colors.box(Colors.SURFACE, Colors.LINE, d)
             setPadding(0, (9 * d).toInt(), 0, (9 * d).toInt())
         }
-        fun satirYazi(metin: String) = TextView(this).apply {
-            text = metin
+        fun rowText(message: String) = TextView(this).apply {
+            text = message
             textSize = 13f
-            setTextColor(Renk.YAZI_SOLUK)
+            setTextColor(Colors.TEXT_DIM)
             setPadding(0, (4 * d).toInt(), 0, (4 * d).toInt())
         }
-        araDugme.setOnClickListener {
-            araDugme.isEnabled = false
-            sonuclar.removeAllViews()
-            sonuclar.addView(satirYazi(getString(R.string.araniyor)))
-            arkaPlan.execute {
-                val bulunan = runCatching { agdaAra() }.getOrDefault(emptyList())
+        searchButton.setOnClickListener {
+            searchButton.isEnabled = false
+            results.removeAllViews()
+            results.addView(rowText(getString(R.string.searching)))
+            worker.execute {
+                val found = runCatching { searchLan() }.getOrDefault(emptyList())
                 runOnUiThread {
-                    araDugme.isEnabled = true
-                    sonuclar.removeAllViews()
-                    sonuclar.addView(satirYazi(getString(if (bulunan.isEmpty()) R.string.bulunamadi else R.string.bulundu)))
-                    for (pc in bulunan) sonuclar.addView(TextView(this).apply {
-                        text = "${pc.ad}   ${pc.adres}"
+                    searchButton.isEnabled = true
+                    results.removeAllViews()
+                    results.addView(rowText(getString(if (found.isEmpty()) R.string.none_found else R.string.found_some)))
+                    for (pc in found) results.addView(TextView(this).apply {
+                        text = "${pc.name}   ${pc.address}"
                         textSize = 14f
-                        setTextColor(Renk.YAZI)
-                        background = Renk.kutu(Renk.YUZEY, Renk.CIZGI, d)
+                        setTextColor(Colors.TEXT)
+                        background = Colors.box(Colors.SURFACE, Colors.LINE, d)
                         setPadding((12 * d).toInt(), (10 * d).toInt(), (12 * d).toInt(), (10 * d).toInt())
                         setOnClickListener {
-                            // Kayıtlı ayarlara dokunmadan bu PC'ye doğrudan (Tailscale'siz) bağlanılır.
+                            // Connect to this PC directly (without Tailscale), leaving the saved settings untouched.
                             startActivity(Intent(this@MainActivity, StreamActivity::class.java)
-                                .putExtra("adres", pc.adres).putExtra("port", pc.port)
-                                .putExtra("sifre", sifreAlani.text.toString()).putExtra("tailscale", false))
+                                .putExtra("address", pc.address).putExtra("port", pc.port)
+                                .putExtra("password", passwordField.text.toString()).putExtra("tailscale", false))
                         }
                     }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = (6 * d).toInt() })
                 }
             }
         }
-        kok.addView(araDugme, LinearLayout.LayoutParams(-1, -2).apply { topMargin = (-8 * d).toInt() })
-        kok.addView(sonuclar, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = (16 * d).toInt() })
+        root.addView(searchButton, LinearLayout.LayoutParams(-1, -2).apply { topMargin = (-8 * d).toInt() })
+        root.addView(results, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = (16 * d).toInt() })
 
-        val port = alan(getString(R.string.port), tercih.getInt("port", 47800).toString(), InputType.TYPE_CLASS_NUMBER)
-        val sifre = alan(getString(R.string.sifre), tercih.getString("sifre", "")!!, InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
-        sifreAlani = sifre
-        val hassasiyet = alan(getString(R.string.hassasiyet), tercih.getFloat("hassasiyet", 1.5f).toString(), InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL)
+        val port = field(getString(R.string.port), prefs.getInt("port", 47800).toString(), InputType.TYPE_CLASS_NUMBER)
+        val password = field(getString(R.string.password), prefs.getString("password", "")!!, InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
+        passwordField = password
+        val sensitivity = field(getString(R.string.sensitivity), prefs.getFloat("sensitivity", 1.5f).toString(), InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL)
 
-        // Kalite: tek dokunuşla kaydedilir. Otomatik, bağlantı durumuna göre basamak seçer.
-        kok.addView(TextView(this).apply {
-            text = getString(R.string.kalite)
+        // Quality: saved with one tap. Auto picks the step based on the connection.
+        root.addView(TextView(this).apply {
+            text = getString(R.string.quality)
             textSize = 13f
-            setTextColor(Renk.YAZI_SOLUK)
+            setTextColor(Colors.TEXT_DIM)
         })
-        val kaliteAciklama = TextView(this).apply {
+        val qualityHint = TextView(this).apply {
             textSize = 12f
-            setTextColor(Renk.YAZI_SOLUK)
+            setTextColor(Colors.TEXT_DIM)
             setPadding(0, 0, 0, (16 * d).toInt())
         }
-        val secenekler = listOf(getString(R.string.otomatik) to -1) + SEVIYELER.mapIndexed { i, s -> getString(s.adId) to i }
-        val dugmeler = secenekler.map { (ad, deger) ->
+        val options = listOf(getString(R.string.auto) to -1) + LEVELS.mapIndexed { i, s -> getString(s.nameId) to i }
+        val buttons = options.map { (name, value) ->
             TextView(this).apply {
-                text = ad
+                text = name
                 textSize = 14f
                 gravity = Gravity.CENTER
-                setTextColor(Renk.YAZI)
+                setTextColor(Colors.TEXT)
                 setPadding(0, (9 * d).toInt(), 0, (9 * d).toInt())
-                tag = deger
+                tag = value
             }
         }
-        fun kaliteSec(secili: Int) {
-            dugmeler.forEach {
-                it.background = if (it.tag == secili) Renk.kutu(Renk.VURGU, Renk.VURGU, d) else Renk.kutu(Renk.YUZEY, Renk.CIZGI, d)
+        fun selectQuality(selected: Int) {
+            buttons.forEach {
+                it.background = if (it.tag == selected) Colors.box(Colors.ACCENT, Colors.ACCENT, d) else Colors.box(Colors.SURFACE, Colors.LINE, d)
             }
-            kaliteAciklama.text = if (secili < 0) getString(R.string.otomatik_aciklama) else SEVIYELER[secili].metin(this)
+            qualityHint.text = if (selected < 0) getString(R.string.auto_hint) else LEVELS[selected].message(this)
         }
-        dugmeler.chunked(3).forEach { grup ->
-            val satir = LinearLayout(this)
-            grup.forEach { b ->
+        buttons.chunked(3).forEach { group ->
+            val row = LinearLayout(this)
+            group.forEach { b ->
                 b.setOnClickListener {
-                    tercih.edit().putInt("kalite", b.tag as Int).apply()
-                    kaliteSec(b.tag as Int)
+                    prefs.edit().putInt("quality", b.tag as Int).apply()
+                    selectQuality(b.tag as Int)
                 }
-                satir.addView(b, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = (6 * d).toInt() })
+                row.addView(b, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = (6 * d).toInt() })
             }
-            kok.addView(satir, LinearLayout.LayoutParams(-1, -2).apply { topMargin = (6 * d).toInt() })
+            root.addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = (6 * d).toInt() })
         }
-        kok.addView(kaliteAciklama, LinearLayout.LayoutParams(-1, -2).apply { topMargin = (6 * d).toInt() })
-        kaliteSec(tercih.getInt("kalite", -1).coerceAtMost(SEVIYELER.lastIndex))
+        root.addView(qualityHint, LinearLayout.LayoutParams(-1, -2).apply { topMargin = (6 * d).toInt() })
+        selectQuality(prefs.getInt("quality", -1).coerceAtMost(LEVELS.lastIndex))
 
-        tsSecim = CheckBox(this).apply {
-            text = getString(R.string.ts_sec)
+        tsCheck = CheckBox(this).apply {
+            text = getString(R.string.ts_option)
             textSize = 14f
-            setTextColor(Renk.YAZI)
-            buttonTintList = android.content.res.ColorStateList.valueOf(Renk.VURGU)
-            isChecked = tercih.getBoolean("tailscale", false)
-            setOnCheckedChangeListener { _, acik ->
-                tercih.edit().putBoolean("tailscale", acik).apply()
-                tsDurum.visibility = if (acik) View.VISIBLE else View.GONE
-                if (!acik) girisDugme.visibility = View.GONE
+            setTextColor(Colors.TEXT)
+            buttonTintList = android.content.res.ColorStateList.valueOf(Colors.ACCENT)
+            isChecked = prefs.getBoolean("tailscale", false)
+            setOnCheckedChangeListener { _, on ->
+                prefs.edit().putBoolean("tailscale", on).apply()
+                tsStatus.visibility = if (on) View.VISIBLE else View.GONE
+                if (!on) loginButton.visibility = View.GONE
             }
         }
-        kok.addView(tsSecim)
-        tsDurum = TextView(this).apply {
+        root.addView(tsCheck)
+        tsStatus = TextView(this).apply {
             textSize = 13f
-            setTextColor(Renk.YAZI_SOLUK)
-            text = getString(R.string.ts_basliyor)
-            visibility = if (tsSecim.isChecked) View.VISIBLE else View.GONE
+            setTextColor(Colors.TEXT_DIM)
+            text = getString(R.string.ts_starting)
+            visibility = if (tsCheck.isChecked) View.VISIBLE else View.GONE
             setPadding(0, (4 * d).toInt(), 0, (8 * d).toInt())
         }
-        kok.addView(tsDurum)
-        girisDugme = TextView(this).apply {
-            text = getString(R.string.ts_giris)
+        root.addView(tsStatus)
+        loginButton = TextView(this).apply {
+            text = getString(R.string.ts_login)
             textSize = 14f
             gravity = Gravity.CENTER
-            setTextColor(Renk.YAZI)
-            background = Renk.kutu(Renk.YUZEY, Renk.CIZGI, d)
+            setTextColor(Colors.TEXT)
+            background = Colors.box(Colors.SURFACE, Colors.LINE, d)
             setPadding(0, (10 * d).toInt(), 0, (10 * d).toInt())
             visibility = View.GONE
-            setOnClickListener { if (girisAdresi.isNotEmpty()) startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(girisAdresi))) }
+            setOnClickListener { if (loginUrl.isNotEmpty()) startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(loginUrl))) }
         }
-        kok.addView(girisDugme, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = (12 * d).toInt() })
+        root.addView(loginButton, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = (12 * d).toInt() })
 
-        val hata = TextView(this).apply { setTextColor(Color.rgb(0xe5, 0x48, 0x4d)); textSize = 13f }
-        kok.addView(hata)
+        val error = TextView(this).apply { setTextColor(Color.rgb(0xe5, 0x48, 0x4d)); textSize = 13f }
+        root.addView(error)
 
-        kok.addView(TextView(this).apply {
-            text = getString(R.string.baglan)
+        root.addView(TextView(this).apply {
+            text = getString(R.string.connect)
             textSize = 15f
             gravity = Gravity.CENTER
             setTextColor(Color.WHITE)
-            background = Renk.kutu(Renk.VURGU, Renk.VURGU, d)
+            background = Colors.box(Colors.ACCENT, Colors.ACCENT, d)
             setPadding(0, (12 * d).toInt(), 0, (12 * d).toInt())
             setOnClickListener {
                 val p = port.text.toString().toIntOrNull()
-                val h = hassasiyet.text.toString().replace(',', '.').toFloatOrNull()
-                val a = adres.text.toString().trim()
+                val h = sensitivity.text.toString().replace(',', '.').toFloatOrNull()
+                val a = address.text.toString().trim()
                 when {
-                    a.isEmpty() -> hata.text = getString(R.string.hata_adres)
-                    p == null || p !in 1..65535 -> hata.text = getString(R.string.hata_port)
-                    h == null || h <= 0f -> hata.text = getString(R.string.hata_hassasiyet)
-                    tsSecim.isChecked && !tsHazir -> hata.text = getString(R.string.hata_ts)
+                    a.isEmpty() -> error.text = getString(R.string.error_address)
+                    p == null || p !in 1..65535 -> error.text = getString(R.string.error_port)
+                    h == null || h <= 0f -> error.text = getString(R.string.error_sensitivity)
+                    tsCheck.isChecked && !tsReady -> error.text = getString(R.string.error_ts)
                     else -> {
-                        hata.text = ""
-                        tercih.edit().putString("adres", a).putInt("port", p)
-                            .putString("sifre", sifre.text.toString()).putFloat("hassasiyet", h).apply()
+                        error.text = ""
+                        prefs.edit().putString("address", a).putInt("port", p)
+                            .putString("password", password.text.toString()).putFloat("sensitivity", h).apply()
                         startActivity(Intent(this@MainActivity, StreamActivity::class.java))
                     }
                 }
@@ -269,8 +269,8 @@ class MainActivity : Activity() {
         }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = (8 * d).toInt() })
 
         setContentView(ScrollView(this).apply {
-            setBackgroundColor(Renk.ZEMIN)
-            addView(kok)
+            setBackgroundColor(Colors.BACKGROUND)
+            addView(root)
         })
     }
 }

@@ -41,16 +41,15 @@ desktop RDP client or a physical keyboard does.
 
 Download `TapDesk-PC.zip` from [Releases](../../releases) and extract it, or build from source (below).
 
-**As a service (recommended):** run `hizmet_kur.bat`. It asks for administrator rights and for the
-password the phone will use, installs the `TapDesk` service and starts it. The log is written to
-`%ProgramData%\TapDesk\tapdesk.log`. `hizmet_kaldir.bat` removes the service.
+**As a service (recommended):** run `install-service.bat`. It asks for administrator rights and for the
+password the phone will use, installs the `TapDesk` service, adds the firewall rules and starts it. The log is
+written to `%ProgramData%\TapDesk\tapdesk.log`. `uninstall-service.bat` removes the service and its rules.
 
-**Manually:** replace `DEGISTIR` in `baslat.bat` with a password and run it. It runs the agent as
+**Manually:** replace `CHANGE_ME` in `start.bat` with a password and run it. It runs the agent as
 administrator, which is needed to send input to games that run elevated.
 
-Allow the agent through Windows Firewall on **private** networks (the Tailscale interface is private).
-For direct connections on your home network, that network has to be private too, or you can allow
-`tapdesk-host.exe` from the local subnet only (`New-NetFirewallRule -Direction Inbound -Program <path> -Action Allow -Profile Public -RemoteAddress LocalSubnet`).
+The service installer allows the agent through Windows Firewall on private networks (Tailscale) and from the
+local subnet on public networks (direct LAN connections). When running it manually, allow it yourself.
 
 ### Phone
 
@@ -63,7 +62,7 @@ For direct connections on your home network, that network has to be private too,
 
 ### Leaving an RDP session
 
-If you were connected with Remote Desktop, run `konsola_gec.bat` before you disconnect. It moves the
+If you were connected with Remote Desktop, run `switch-to-console.bat` before you disconnect. It moves the
 session back to the physical console, so the screen stays unlocked and TapDesk can capture it.
 
 ## Security
@@ -85,7 +84,7 @@ Phone (Kotlin)                                PC (Rust agent)
 ```
 
 - `host/`: the PC agent in Rust. `main.rs` handles the protocol, the encoder and input;
-  `hizmet.rs` is the Windows service; `masaustu.rs` follows the active desktop (normal, UAC, lock screen).
+  `service.rs` is the Windows service; `desktop.rs` follows the active desktop (normal, UAC, lock screen).
 - `android/`: the Android app in Kotlin, with no third-party libraries.
 - `android/tsbridge/`: a small Go wrapper around Tailscale's `tsnet`, built into `app/libs/tsbridge.aar`.
 
