@@ -72,7 +72,18 @@ fn main() {
     if unsafe { IsUserAnAdmin() } == 0 {
         println!("Uyarı: yönetici olarak çalışmıyor. Yönetici olarak açılmış oyunlar (ör. Black Desert) tuşları almaz.");
     }
-    let dinleyici = TcpListener::bind(&ayar.adres).expect("port dinlenemedi");
+    let dinleyici = match TcpListener::bind(&ayar.adres) {
+        Ok(d) => d,
+        Err(e) if e.kind() == std::io::ErrorKind::AddrInUse => {
+            eprintln!("{} adresi kullanımda. TapDesk hizmeti zaten çalışıyor olabilir: hizmet varken baslat.bat gerekmez.", ayar.adres);
+            eprintln!("Hizmeti kaldırmak için hizmet_kaldir.bat, şifresini değiştirmek için hizmet_kur.bat çalıştırılır.");
+            std::process::exit(1);
+        }
+        Err(e) => {
+            eprintln!("{} dinlenemedi: {e}", ayar.adres);
+            std::process::exit(1);
+        }
+    };
     println!("Dinleniyor: {} ({} fps, {} Mbit/s)", ayar.adres, ayar.fps, ayar.bitrate_mbit);
     // Aynı anda tek istemci: yeni bağlanan eskisinin bitmesini bekler.
     for baglanti in dinleyici.incoming() {
