@@ -55,15 +55,15 @@ class MainActivity : Activity() {
             val url = if (d.contains(' ')) d.substringAfter(' ') else ""
             tsHazir = durum == "Running"
             Pair(when (durum) {
-                "Running" -> "Tailscale: bağlı"
-                "NeedsLogin" -> if (url.isEmpty()) "Tailscale: giriş adresi bekleniyor" else "Tailscale: giriş gerekiyor"
-                "NeedsMachineAuth" -> "Tailscale: yönetici panelinde cihaz onayı bekleniyor"
-                "Error" -> "Tailscale hatası: $url"
-                else -> "Tailscale: başlatılıyor"
+                "Running" -> getString(R.string.ts_bagli)
+                "NeedsLogin" -> getString(if (url.isEmpty()) R.string.ts_giris_bekleniyor else R.string.ts_giris_gerekli)
+                "NeedsMachineAuth" -> getString(R.string.ts_onay)
+                "Error" -> getString(R.string.ts_hata, url)
+                else -> getString(R.string.ts_basliyor)
             }, if (durum == "NeedsLogin") url else "")
         } catch (e: Exception) {
             tsHazir = false
-            Pair("Tailscale başlatılamadı: ${e.message}", "")
+            Pair(getString(R.string.ts_baslamadi, e.message), "")
         }
         runOnUiThread {
             tsDurum.text = metin
@@ -100,6 +100,9 @@ class MainActivity : Activity() {
                 textSize = 15f
                 setTextColor(Renk.YAZI)
                 setSingleLine()
+                // setSingleLine giriş türünün gizleme ayarını sıfırlar; şifre alanında yeniden açılır.
+                if (tur and InputType.TYPE_MASK_VARIATION == InputType.TYPE_TEXT_VARIATION_PASSWORD)
+                    transformationMethod = android.text.method.PasswordTransformationMethod.getInstance()
                 background = Renk.kutu(Renk.YUZEY, Renk.CIZGI, d)
                 setPadding((12 * d).toInt(), (10 * d).toInt(), (12 * d).toInt(), (10 * d).toInt())
             }
@@ -109,14 +112,62 @@ class MainActivity : Activity() {
             return e
         }
 
-        val adres = alan("PC adresi (Tailscale IP ya da ad)", tercih.getString("adres", "")!!, InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI)
-        val port = alan("Port", tercih.getInt("port", 47800).toString(), InputType.TYPE_CLASS_NUMBER)
-        val sifre = alan("Şifre", tercih.getString("sifre", "")!!, InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
-        val hassasiyet = alan("Fare hassasiyeti", tercih.getFloat("hassasiyet", 1.5f).toString(), InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL)
+        val adres = alan(getString(R.string.adres_etiket), tercih.getString("adres", "")!!, InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI)
+        // Yerel ağda ara: Tailscale olmadan aynı Wi-Fi'deki PC'yi bulur, dokununca adres ve port doldurulur.
+        val sonuclar = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        lateinit var portAlani: EditText
+        val araDugme = TextView(this).apply {
+            text = getString(R.string.ara)
+            textSize = 14f
+            gravity = Gravity.CENTER
+            setTextColor(Renk.YAZI)
+            background = Renk.kutu(Renk.YUZEY, Renk.CIZGI, d)
+            setPadding(0, (9 * d).toInt(), 0, (9 * d).toInt())
+        }
+        fun satirYazi(metin: String) = TextView(this).apply {
+            text = metin
+            textSize = 13f
+            setTextColor(Renk.YAZI_SOLUK)
+            setPadding(0, (4 * d).toInt(), 0, (4 * d).toInt())
+        }
+        araDugme.setOnClickListener {
+            araDugme.isEnabled = false
+            sonuclar.removeAllViews()
+            sonuclar.addView(satirYazi(getString(R.string.araniyor)))
+            arkaPlan.execute {
+                val bulunan = runCatching { agdaAra() }.getOrDefault(emptyList())
+                runOnUiThread {
+                    araDugme.isEnabled = true
+                    sonuclar.removeAllViews()
+                    sonuclar.addView(satirYazi(getString(if (bulunan.isEmpty()) R.string.bulunamadi else R.string.bulundu)))
+                    for (pc in bulunan) sonuclar.addView(TextView(this).apply {
+                        text = "${pc.ad}   ${pc.adres}"
+                        textSize = 14f
+                        setTextColor(Renk.YAZI)
+                        background = Renk.kutu(Renk.YUZEY, Renk.CIZGI, d)
+                        setPadding((12 * d).toInt(), (10 * d).toInt(), (12 * d).toInt(), (10 * d).toInt())
+                        setOnClickListener {
+                            adres.setText(pc.adres)
+                            portAlani.setText(pc.port.toString())
+                            // Yerel ağdaki PC'ye doğrudan bağlanılır.
+                            tsSecim.isChecked = false
+                            sonuclar.removeAllViews()
+                        }
+                    }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = (6 * d).toInt() })
+                }
+            }
+        }
+        kok.addView(araDugme, LinearLayout.LayoutParams(-1, -2).apply { topMargin = (-8 * d).toInt() })
+        kok.addView(sonuclar, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = (16 * d).toInt() })
+
+        val port = alan(getString(R.string.port), tercih.getInt("port", 47800).toString(), InputType.TYPE_CLASS_NUMBER)
+        portAlani = port
+        val sifre = alan(getString(R.string.sifre), tercih.getString("sifre", "")!!, InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
+        val hassasiyet = alan(getString(R.string.hassasiyet), tercih.getFloat("hassasiyet", 1.5f).toString(), InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL)
 
         // Kalite: tek dokunuşla kaydedilir. Otomatik, bağlantı durumuna göre basamak seçer.
         kok.addView(TextView(this).apply {
-            text = "Kalite"
+            text = getString(R.string.kalite)
             textSize = 13f
             setTextColor(Renk.YAZI_SOLUK)
         })
@@ -125,7 +176,7 @@ class MainActivity : Activity() {
             setTextColor(Renk.YAZI_SOLUK)
             setPadding(0, 0, 0, (16 * d).toInt())
         }
-        val secenekler = listOf("Otomatik" to -1) + SEVIYELER.mapIndexed { i, s -> s.ad to i }
+        val secenekler = listOf(getString(R.string.otomatik) to -1) + SEVIYELER.mapIndexed { i, s -> getString(s.adId) to i }
         val dugmeler = secenekler.map { (ad, deger) ->
             TextView(this).apply {
                 text = ad
@@ -140,7 +191,7 @@ class MainActivity : Activity() {
             dugmeler.forEach {
                 it.background = if (it.tag == secili) Renk.kutu(Renk.VURGU, Renk.VURGU, d) else Renk.kutu(Renk.YUZEY, Renk.CIZGI, d)
             }
-            kaliteAciklama.text = if (secili < 0) "Bağlantı durumuna göre otomatik ayarlanır." else SEVIYELER[secili].toString()
+            kaliteAciklama.text = if (secili < 0) getString(R.string.otomatik_aciklama) else SEVIYELER[secili].metin(this)
         }
         dugmeler.chunked(3).forEach { grup ->
             val satir = LinearLayout(this)
@@ -157,7 +208,7 @@ class MainActivity : Activity() {
         kaliteSec(tercih.getInt("kalite", -1).coerceAtMost(SEVIYELER.lastIndex))
 
         tsSecim = CheckBox(this).apply {
-            text = "Gömülü Tailscale ile bağlan (Tailscale uygulaması gerekmez)"
+            text = getString(R.string.ts_sec)
             textSize = 14f
             setTextColor(Renk.YAZI)
             buttonTintList = android.content.res.ColorStateList.valueOf(Renk.VURGU)
@@ -172,13 +223,13 @@ class MainActivity : Activity() {
         tsDurum = TextView(this).apply {
             textSize = 13f
             setTextColor(Renk.YAZI_SOLUK)
-            text = "Tailscale: başlatılıyor"
+            text = getString(R.string.ts_basliyor)
             visibility = if (tsSecim.isChecked) View.VISIBLE else View.GONE
             setPadding(0, (4 * d).toInt(), 0, (8 * d).toInt())
         }
         kok.addView(tsDurum)
         girisDugme = TextView(this).apply {
-            text = "Tailscale hesabıyla giriş yap"
+            text = getString(R.string.ts_giris)
             textSize = 14f
             gravity = Gravity.CENTER
             setTextColor(Renk.YAZI)
@@ -193,7 +244,7 @@ class MainActivity : Activity() {
         kok.addView(hata)
 
         kok.addView(TextView(this).apply {
-            text = "Bağlan"
+            text = getString(R.string.baglan)
             textSize = 15f
             gravity = Gravity.CENTER
             setTextColor(Color.WHITE)
@@ -204,10 +255,10 @@ class MainActivity : Activity() {
                 val h = hassasiyet.text.toString().replace(',', '.').toFloatOrNull()
                 val a = adres.text.toString().trim()
                 when {
-                    a.isEmpty() -> hata.text = "Adres boş olamaz."
-                    p == null || p !in 1..65535 -> hata.text = "Port geçersiz."
-                    h == null || h <= 0f -> hata.text = "Hassasiyet geçersiz."
-                    tsSecim.isChecked && !tsHazir -> hata.text = "Tailscale henüz bağlı değil."
+                    a.isEmpty() -> hata.text = getString(R.string.hata_adres)
+                    p == null || p !in 1..65535 -> hata.text = getString(R.string.hata_port)
+                    h == null || h <= 0f -> hata.text = getString(R.string.hata_hassasiyet)
+                    tsSecim.isChecked && !tsHazir -> hata.text = getString(R.string.hata_ts)
                     else -> {
                         hata.text = ""
                         tercih.edit().putString("adres", a).putInt("port", p)

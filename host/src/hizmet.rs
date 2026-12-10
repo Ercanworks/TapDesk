@@ -25,7 +25,8 @@ define_windows_service!(ffi_hizmet_ana, hizmet_ana);
 
 pub fn calistir() {
     if let Err(e) = service_dispatcher::start(AD, ffi_hizmet_ana) {
-        eprintln!("Hizmet başlatılamadı (bu kip yalnızca Windows hizmeti olarak çalışır): {e}");
+        crate::yaz!(stderr, "Could not start the service (this mode only runs as a Windows service): {}",
+            "Hizmet başlatılamadı (bu kip yalnızca Windows hizmeti olarak çalışır): {}", e);
         std::process::exit(1);
     }
 }
@@ -77,7 +78,11 @@ fn hizmet_ana(_: Vec<OsString>) {
             son_deneme = Some(Instant::now());
             match ajan_baslat(&argumanlar, oturum, gunluk) {
                 Ok(s) => ajan = Some((s, oturum)),
-                Err(e) => gunluge_yaz(gunluk, &format!("Ajan {oturum}. oturumda başlatılamadı: {e}\r\n")),
+                Err(e) => gunluge_yaz(gunluk, &if crate::turkce() {
+                    format!("Ajan {oturum}. oturumda başlatılamadı: {e}\r\n")
+                } else {
+                    format!("Could not start the agent in session {oturum}: {e}\r\n")
+                }),
             }
         }
         if dur_rx.recv_timeout(Duration::from_secs(1)).is_ok() {

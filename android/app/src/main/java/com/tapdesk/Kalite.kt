@@ -1,17 +1,20 @@
 package com.tapdesk
 
 /** yukseklik 0: PC ekranının kendi çözünürlüğü. */
-data class Seviye(val ad: String, val bitrate: Int, val fps: Int, val yukseklik: Int) {
-    override fun toString() = "$ad (${bitrate} Mbit, ${if (yukseklik == 0) "tam" else "${yukseklik}p"}, $fps fps)"
+data class Seviye(val adId: Int, val bitrate: Int, val fps: Int, val yukseklik: Int) {
+    fun metin(c: android.content.Context) = c.getString(
+        R.string.seviye_metin, c.getString(adId), bitrate,
+        if (yukseklik == 0) c.getString(R.string.tam) else "${yukseklik}p", fps,
+    )
 }
 
 /** Düşükten yükseğe kalite basamakları. Tercihlerde "kalite" = -1 otomatik, aksi halde basamak sırası. */
 val SEVIYELER = listOf(
-    Seviye("Düşük", 2, 30, 720),
-    Seviye("Orta", 4, 30, 720),
-    Seviye("İyi", 6, 60, 720),
-    Seviye("Yüksek", 10, 60, 0),
-    Seviye("En yüksek", 20, 60, 0),
+    Seviye(R.string.seviye_dusuk, 2, 30, 720),
+    Seviye(R.string.seviye_orta, 4, 30, 720),
+    Seviye(R.string.seviye_iyi, 6, 60, 720),
+    Seviye(R.string.seviye_yuksek, 10, 60, 0),
+    Seviye(R.string.seviye_en_yuksek, 20, 60, 0),
 )
 
 /**

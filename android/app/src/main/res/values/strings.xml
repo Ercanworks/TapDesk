@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">TapDesk</string>
+    <string name="adres_etiket">PC address (Tailscale IP, LAN IP or name)</string>
+    <string name="port">Port</string>
+    <string name="sifre">Password</string>
+    <string name="hassasiyet">Mouse sensitivity</string>
+    <string name="kalite">Quality</string>
+    <string name="otomatik">Auto</string>
+    <string name="otomatik_aciklama">Adjusts automatically to the connection.</string>
+    <string name="ts_sec">Connect with embedded Tailscale (no Tailscale app needed)</string>
+    <string name="ts_bagli">Tailscale: connected</string>
+    <string name="ts_giris_bekleniyor">Tailscale: waiting for sign-in link</string>
+    <string name="ts_giris_gerekli">Tailscale: sign-in required</string>
+    <string name="ts_onay">Tailscale: waiting for device approval in the admin console</string>
+    <string name="ts_hata">Tailscale error: %s</string>
+    <string name="ts_basliyor">Tailscale: starting</string>
+    <string name="ts_baslamadi">Tailscale could not start: %s</string>
+    <string name="ts_giris">Sign in with Tailscale</string>
+    <string name="baglan">Connect</string>
+    <string name="hata_adres">Address cannot be empty.</string>
+    <string name="hata_port">Invalid port.</string>
+    <string name="hata_hassasiyet">Invalid sensitivity.</string>
+    <string name="hata_ts">Tailscale is not connected yet.</string>
+    <string name="ara">Search network</string>
+    <string name="araniyor">Searching the local network…</string>
+    <string name="bulunamadi">No PC found on this network. Is the TapDesk agent running, and is this network set as private on the PC?</string>
+    <string name="bulundu">Tap a PC to use it:</string>
+    <string name="seviye_dusuk">Low</string>
+    <string name="seviye_orta">Medium</string>
+    <string name="seviye_iyi">Good</string>
+    <string name="seviye_yuksek">High</string>
+    <string name="seviye_en_yuksek">Highest</string>
+    <string name="seviye_metin">%1$s (%2$d Mbit, %3$s, %4$d fps)</string>
+    <string name="tam">native</string>
+    <string name="baglaniliyor">Connecting…</string>
+    <string name="baglaniliyor_ts">Connecting to %s over Tailscale…</string>
+    <string name="baglaniliyor_adres">Connecting to %s…</string>
+    <string name="sifre_hatali">Wrong password.</string>
+    <string name="ulasilamadi">Could not reach the PC (%1$s:%2$d).\nIs the TapDesk agent running on the PC?\n\nDetails: %3$s</string>
+    <string name="goruntu_bekleniyor">Waiting for video…</string>
+    <string name="baglanti_kesildi">Disconnected: %s</string>
+    <string name="metin_ipucu">Text to send</string>
+    <string name="ekran">Screen</string>
+    <string name="bilgi">Info</string>
+    <string name="tuslar">Keys</string>
+    <string name="klavye">Keyboard</string>
+    <string name="kes">Disconnect</string>
+    <string name="tus_sil">Bksp</string>
+    <string name="sol_tik">Left click</string>
+    <string name="sag_tik">Right click</string>
+    <string name="istatistik">In %1$d fps · Drawn %2$d fps · %3$.1f Mbit/s\nPing %4$s · Decode %5$.1f ms · Dropped %6$d\nQuality: %7$s%8$s\n%9$s</string>
+    <string name="otomatik_ek"> · auto</string>
+    <string name="dusuk_gecikme"> · low latency supported</string>
+</resources>

@@ -7,8 +7,6 @@ Most mobile remote-desktop clients send keys as Unicode characters. Windows turn
 to walk. TapDesk sends real **scancodes** with separate press and release events, the same way a
 desktop RDP client or a physical keyboard does.
 
-> The phone app's interface is currently in Turkish.
-
 ## Features
 
 - **Low-latency video:** the screen is captured with DXGI Desktop Duplication and encoded with NVENC
@@ -25,7 +23,9 @@ desktop RDP client or a physical keyboard does.
 - **Runs as a Windows service:** the agent can run as SYSTEM, so you can click UAC prompts remotely, and it
   starts with Windows. It also switches to the secure desktop (UAC on the secure desktop, lock screen),
   but that path is still experimental.
-- **Multiple monitors:** the "Ekran" button cycles through monitors and moves the cursor there.
+- **Multiple monitors:** the "Screen" button cycles through monitors and moves the cursor there.
+- **Direct LAN connection:** "Search network" finds PCs running TapDesk on the same Wi-Fi, no Tailscale needed.
+- **English and Turkish:** the app, the agent and the install script follow the device or Windows display language.
 
 ## Requirements
 
@@ -48,15 +48,18 @@ password the phone will use, installs the `TapDesk` service and starts it. The l
 **Manually:** replace `DEGISTIR` in `baslat.bat` with a password and run it. It runs the agent as
 administrator, which is needed to send input to games that run elevated.
 
-Allow the agent through Windows Firewall on **private** networks only (the Tailscale interface is private).
+Allow the agent through Windows Firewall on **private** networks (the Tailscale interface is private).
+For direct connections on your home network, that network has to be private too, or you can allow
+`tapdesk-host.exe` from the local subnet only (`New-NetFirewallRule -Direction Inbound -Program <path> -Action Allow -Profile Public -RemoteAddress LocalSubnet`).
 
 ### Phone
 
 1. Install `TapDesk.apk` from [Releases](../../releases).
-2. Enter the PC's address (its Tailscale IP `100.x.y.z`, or its LAN IP) and the password.
-3. To use embedded Tailscale, tick **"Gömülü Tailscale ile bağlan"** and sign in once with
-   **"Tailscale hesabıyla giriş yap"**. The phone appears in your tailnet as `tapdesk-phone`.
-4. Pick a quality level (**Otomatik** adapts to the connection) and tap **Bağlan**.
+2. Enter the PC's address and the password. On the same Wi-Fi, **Search network** lists the PCs it finds;
+   tap one to fill in its address. Otherwise use the PC's Tailscale IP (`100.x.y.z`).
+3. To use embedded Tailscale, tick **"Connect with embedded Tailscale"** and sign in once with
+   **"Sign in with Tailscale"**. The phone appears in your tailnet as `tapdesk-phone`.
+4. Pick a quality level (**Auto** adapts to the connection) and tap **Connect**.
 
 ### Leaving an RDP session
 
@@ -67,7 +70,8 @@ session back to the physical console, so the screen stays unlocked and TapDesk c
 
 - The stream itself is **not encrypted**; it relies on Tailscale (WireGuard) for that. Do not expose
   port 47800 to the internet.
-- The password protects the connection against other devices on the same network. When installed as a
+- The password protects the connection against other devices on the same network. LAN discovery
+  answers on UDP port 47800 with the PC's name and the TCP port. When installed as a
   service, the password is stored in the service's command line, which local users can read.
 
 ## How it works

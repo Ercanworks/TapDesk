@@ -83,11 +83,10 @@ class StreamActivity : Activity() {
             val ck = cizilenKare.getAndSet(0)
             val mbit = gelenBayt.getAndSet(0) * 8 / 1e6
             val cozme = if (ck > 0) cozmeToplamUs.getAndSet(0) / ck / 1000.0 else 0.0
-            bilgiYazisi.text = String.format(
-                java.util.Locale.ROOT,
-                "Gelen %d fps · Çizilen %d fps · %.1f Mbit/s\nPing %s · Çözme %.1f ms · Atılan kare %d\nKalite: %s%s\n%s",
+            bilgiYazisi.text = getString(
+                R.string.istatistik,
                 gk, ck, mbit, if (rttMs < 0) "-" else String.format(java.util.Locale.ROOT, "%.0f ms", rttMs), cozme, atilan,
-                SEVIYELER[denetleyici.basamak], if (otomatik) " · otomatik" else "", cozucuAdi,
+                SEVIYELER[denetleyici.basamak].metin(this@StreamActivity), if (otomatik) getString(R.string.otomatik_ek) else "", cozucuAdi,
             )
             ana.postDelayed(this, 1000)
         }
@@ -123,7 +122,7 @@ class StreamActivity : Activity() {
             background = Renk.kutu(Renk.YUZEY, Renk.CIZGI, d)
             setPadding(m(20), m(14), m(20), m(14))
             maxWidth = m(480)
-            text = "Bağlanılıyor…"
+            text = getString(R.string.baglaniliyor)
         }
         kap.addView(durumYazisi, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
 
@@ -138,7 +137,7 @@ class StreamActivity : Activity() {
 
         metinKutusu = EditText(this).apply {
             visibility = View.GONE
-            hint = "Gönderilecek metin"
+            hint = getString(R.string.metin_ipucu)
             textSize = 14f
             setTextColor(Renk.YAZI)
             setHintTextColor(Renk.YAZI_SOLUK)
@@ -155,7 +154,7 @@ class StreamActivity : Activity() {
         kap.addView(metinKutusu, FrameLayout.LayoutParams(m(360), -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = m(12) })
 
         val ust = LinearLayout(this)
-        ust.addView(dugme("Ekran") { baglanti?.ekranDegistir() })
+        ust.addView(dugme(getString(R.string.ekran)) { baglanti?.ekranDegistir() })
         // Bilgi kutusu ve tuş panelinin açık/kapalı durumu sonraki bağlantılar için hatırlanır.
         val tercih = getSharedPreferences("ayarlar", MODE_PRIVATE)
         fun goster(v: View, anahtar: String, varsayilan: Boolean) {
@@ -168,10 +167,10 @@ class StreamActivity : Activity() {
         }
         goster(bilgiYazisi, "bilgi_acik", false)
         goster(kontroller, "tuslar_acik", true)
-        ust.addView(dugme("Bilgi") { degistir(bilgiYazisi, "bilgi_acik") })
-        ust.addView(dugme("Tuşlar") { degistir(kontroller, "tuslar_acik") })
-        ust.addView(dugme("Klavye") { klavyeyiDegistir() })
-        ust.addView(dugme("Kes") { finish() })
+        ust.addView(dugme(getString(R.string.bilgi)) { degistir(bilgiYazisi, "bilgi_acik") })
+        ust.addView(dugme(getString(R.string.tuslar)) { degistir(kontroller, "tuslar_acik") })
+        ust.addView(dugme(getString(R.string.klavye)) { klavyeyiDegistir() })
+        ust.addView(dugme(getString(R.string.kes)) { finish() })
         kap.addView(ust, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply { setMargins(0, m(12), m(12), 0) })
 
         setContentView(kap)
@@ -295,8 +294,8 @@ class StreamActivity : Activity() {
     private fun sagPanel() = panel(
         40,
         listOf(T("Esc", 0x01), T("Tab", 0x0F), T("1", 0x02), T("2", 0x03), T("3", 0x04), T("4", 0x05)),
-        listOf(T("Q", 0x10), T("E", 0x12), T("R", 0x13), T("F", 0x21), T("Z", 0x2C), T("Sil", 0x0E)),
-        listOf(T("Alt", 0x38), T("Enter", 0x1C), T("Sol tık", fare = 0, agirlik = 2f), T("Sağ tık", fare = 1, agirlik = 2f)),
+        listOf(T("Q", 0x10), T("E", 0x12), T("R", 0x13), T("F", 0x21), T("Z", 0x2C), T(getString(R.string.tus_sil), 0x0E)),
+        listOf(T("Alt", 0x38), T("Enter", 0x1C), T(getString(R.string.sol_tik), fare = 0, agirlik = 2f), T(getString(R.string.sag_tik), fare = 1, agirlik = 2f)),
         listOf(T("Space", 0x39, agirlik = 6.75f)),
     )
 
@@ -461,7 +460,7 @@ class StreamActivity : Activity() {
                 val bit = sv.bitrate
                 val fps = sv.fps
                 val yuk = sv.yukseklik
-                durum(if (ts) "Tailscale üzerinden $adres adresine bağlanılıyor…" else "$adres adresine bağlanılıyor…")
+                durum(getString(if (ts) R.string.baglaniliyor_ts else R.string.baglaniliyor_adres, adres))
                 val b = try {
                     val b = if (ts) Baglanti("127.0.0.1", Tsbridge.tunel("$adres:$port").toInt(), sifre, bit, fps, yuk)
                     else Baglanti(adres, port, sifre, bit, fps, yuk)
@@ -471,11 +470,11 @@ class StreamActivity : Activity() {
                 } catch (e: Exception) {
                     val neden = e.message ?: e.javaClass.simpleName
                     throw Exception(
-                        if (neden.contains("Şifre")) "Şifre hatalı."
-                        else "PC'ye ulaşılamadı ($adres:$port).\nPC'de TapDesk ajanı (baslat.bat) çalışıyor mu?\n\nAyrıntı: $neden"
+                        if (e is SifreHatasi) getString(R.string.sifre_hatali)
+                        else getString(R.string.ulasilamadi, adres, port, neden)
                     )
                 }
-                durum("Görüntü bekleniyor…")
+                durum(getString(R.string.goruntu_bekleniyor))
                 val g = b.giris
                 while (calisiyor) {
                     val tur = g.readUnsignedByte()
@@ -513,7 +512,7 @@ class StreamActivity : Activity() {
                     c.queueInputBuffer(i, 0, n, System.nanoTime() / 1000, bayrak)
                 }
             } catch (e: Exception) {
-                if (calisiyor) durum(if (goruntuVar) "Bağlantı kesildi: ${e.message ?: e.javaClass.simpleName}" else e.message ?: e.javaClass.simpleName)
+                if (calisiyor) durum(if (goruntuVar) getString(R.string.baglanti_kesildi, e.message ?: e.javaClass.simpleName) else e.message ?: e.javaClass.simpleName)
             } finally {
                 durdur()
             }
@@ -533,7 +532,7 @@ class StreamActivity : Activity() {
             val c = MediaCodec.createDecoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
             val dusukGecikme = c.codecInfo.getCapabilitiesForType(MediaFormat.MIMETYPE_VIDEO_AVC)
                 .isFeatureSupported(android.media.MediaCodecInfo.CodecCapabilities.FEATURE_LowLatency)
-            cozucuAdi = "${c.name}${if (dusukGecikme) " · düşük gecikme destekli" else ""}"
+            cozucuAdi = "${c.name}${if (dusukGecikme) getString(R.string.dusuk_gecikme) else ""}"
             c.configure(f, surface, null, 0)
             c.start()
             thread(name = "cikis") {

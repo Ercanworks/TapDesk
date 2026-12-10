@@ -40,7 +40,7 @@ class Baglanti(
         cikis.writeByte(fps)
         cikis.writeShort(yukseklik)
         cikis.flush()
-        if (giris.readUnsignedByte() != 1) throw IOException("Şifre hatalı")
+        if (giris.readUnsignedByte() != 1) throw SifreHatasi()
     }
 
     private fun gonder(yaz: DataOutputStream.() -> Unit) {
@@ -90,3 +90,5 @@ class Baglanti(
         }
     }
 }
+
+class SifreHatasi : IOException("wrong password")

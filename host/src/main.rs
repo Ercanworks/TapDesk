@@ -11,6 +11,23 @@ use std::time::{Duration, Instant};
 mod hizmet;
 mod masaustu;
 
+/// Windows arayüz dili Türkçe ise mesajlar Türkçe, değilse İngilizce yazılır.
+fn turkce() -> bool {
+    static T: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *T.get_or_init(|| unsafe { windows_sys::Win32::Globalization::GetUserDefaultUILanguage() } & 0x3ff == 0x1f)
+}
+
+/// `yaz!(stdout|stderr, "English {}", "Türkçe {}", argümanlar...)`
+macro_rules! yaz {
+    (stdout, $en:literal, $tr:literal $(, $a:expr)* $(,)?) => {
+        if crate::turkce() { println!($tr $(, $a)*) } else { println!($en $(, $a)*) }
+    };
+    (stderr, $en:literal, $tr:literal $(, $a:expr)* $(,)?) => {
+        if crate::turkce() { eprintln!($tr $(, $a)*) } else { eprintln!($en $(, $a)*) }
+    };
+}
+pub(crate) use yaz;
+
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::*;
 use windows_sys::Win32::UI::Shell::IsUserAnAdmin;
 
@@ -55,7 +72,9 @@ fn ayarlari_oku() -> Ayarlar {
         i += 2;
     }
     if a.sifre.is_empty() {
-        eprintln!("Kullanım: tapdesk-host --sifre <şifre> [--adres 0.0.0.0:47800] [--fps 60] [--bitrate 20] [--ekran 0] [--ffmpeg yol]");
+        yaz!(stderr,
+            "Usage: tapdesk-host --sifre <password> [--adres 0.0.0.0:47800] [--fps 60] [--bitrate 20] [--ekran 0] [--ffmpeg path] [--hizmet]",
+            "Kullanım: tapdesk-host --sifre <şifre> [--adres 0.0.0.0:47800] [--fps 60] [--bitrate 20] [--ekran 0] [--ffmpeg yol] [--hizmet]");
         std::process::exit(2);
     }
     a
@@ -70,30 +89,60 @@ fn main() {
     // İmleç konumları ekranın gerçek piksellerine göre olsun (ölçekleme açıkken de).
     unsafe { windows_sys::Win32::UI::WindowsAndMessaging::SetProcessDPIAware() };
     if unsafe { IsUserAnAdmin() } == 0 {
-        println!("Uyarı: yönetici olarak çalışmıyor. Yönetici olarak açılmış oyunlar (ör. Black Desert) tuşları almaz.");
+        yaz!(stdout,
+            "Warning: not running as administrator. Games started as administrator will ignore the input.",
+            "Uyarı: yönetici olarak çalışmıyor. Yönetici olarak açılmış oyunlar (ör. Black Desert) tuşları almaz.");
     }
     let dinleyici = match TcpListener::bind(&ayar.adres) {
         Ok(d) => d,
         Err(e) if e.kind() == std::io::ErrorKind::AddrInUse => {
-            eprintln!("{} adresi kullanımda. TapDesk hizmeti zaten çalışıyor olabilir: hizmet varken baslat.bat gerekmez.", ayar.adres);
-            eprintln!("Hizmeti kaldırmak için hizmet_kaldir.bat, şifresini değiştirmek için hizmet_kur.bat çalıştırılır.");
+            yaz!(stderr,
+                "{} is already in use. The TapDesk service may already be running; baslat.bat is not needed then.\nRun hizmet_kaldir.bat to remove the service, or hizmet_kur.bat to change its password.",
+                "{} adresi kullanımda. TapDesk hizmeti zaten çalışıyor olabilir: hizmet varken baslat.bat gerekmez.\nHizmeti kaldırmak için hizmet_kaldir.bat, şifresini değiştirmek için hizmet_kur.bat çalıştırılır.",
+                ayar.adres);
             std::process::exit(1);
         }
         Err(e) => {
-            eprintln!("{} dinlenemedi: {e}", ayar.adres);
+            yaz!(stderr, "Cannot listen on {}: {}", "{} dinlenemedi: {}", ayar.adres, e);
             std::process::exit(1);
         }
     };
-    println!("Dinleniyor: {} ({} fps, {} Mbit/s)", ayar.adres, ayar.fps, ayar.bitrate_mbit);
+    yaz!(stdout, "Listening on {} ({} fps, {} Mbit/s)", "Dinleniyor: {} ({} fps, {} Mbit/s)", ayar.adres, ayar.fps, ayar.bitrate_mbit);
+    kesif_baslat(&ayar.adres);
     // Aynı anda tek istemci: yeni bağlanan eskisinin bitmesini bekler.
     for baglanti in dinleyici.incoming() {
         let Ok(soket) = baglanti else { continue };
         let karsi = soket.peer_addr().map(|a| a.to_string()).unwrap_or_default();
-        println!("Bağlantı: {karsi}");
+        yaz!(stdout, "Connection: {}", "Bağlantı: {}", karsi);
         if let Err(e) = istemciye_hizmet(soket, &ayar) {
-            println!("Bağlantı bitti ({karsi}): {e}");
+            yaz!(stdout, "Connection ended ({}): {}", "Bağlantı bitti ({}): {}", karsi, e);
         }
     }
+}
+
+/// Yerel ağ keşfi: telefon UDP yayınıyla "TAPDESK?" gönderir; ajan aynı porttan
+/// "TAPDESK!" + u16 TCP portu + bilgisayar adı ile cevap verir.
+fn kesif_baslat(adres: &str) {
+    let Ok(tcp) = adres.parse::<std::net::SocketAddr>() else { return };
+    let soket = match std::net::UdpSocket::bind(tcp) {
+        Ok(s) => s,
+        Err(e) => {
+            yaz!(stdout, "LAN discovery disabled: {}", "Yerel ağ keşfi kapalı: {}", e);
+            return;
+        }
+    };
+    let ad = std::env::var("COMPUTERNAME").unwrap_or_else(|_| "PC".into());
+    let mut cevap = b"TAPDESK!".to_vec();
+    cevap.extend_from_slice(&tcp.port().to_be_bytes());
+    cevap.extend_from_slice(ad.as_bytes());
+    thread::spawn(move || {
+        let mut b = [0u8; 64];
+        while let Ok((n, kimden)) = soket.recv_from(&mut b) {
+            if &b[..n] == b"TAPDESK?" {
+                let _ = soket.send_to(&cevap, kimden);
+            }
+        }
+    });
 }
 
 fn istemciye_hizmet(mut soket: TcpStream, ayar: &Arc<Ayarlar>) -> std::io::Result<()> {
@@ -145,7 +194,7 @@ fn istemciye_hizmet(mut soket: TcpStream, ayar: &Arc<Ayarlar>) -> std::io::Resul
                 };
                 if let Some(k) = kalite {
                     if let Err(e) = kodlayici_baslat(&ayar, &k, &kod, &kuyruk) {
-                        println!("Kodlayıcı yeniden başlatılamadı: {e}");
+                        yaz!(stdout, "Could not restart the encoder: {}", "Kodlayıcı yeniden başlatılamadı: {}", e);
                     }
                 }
             }
@@ -233,7 +282,7 @@ fn kodlayici_gozcusu(ayar: &Ayarlar, kod: &Arc<Mutex<Kodlayici>>, kuyruk: &Arc<(
             _ => Err(std::io::Error::other("ffmpeg art arda kapandı")),
         };
         if let Err(e) = sonuc {
-            println!("Görüntü akışı durdu: {e}");
+            yaz!(stdout, "Video stream stopped: {}", "Görüntü akışı durdu: {}", e);
             let (m, c) = &**kuyruk;
             m.lock().unwrap().bitti = true;
             c.notify_all();
@@ -264,8 +313,9 @@ fn kodlayici_baslat(
         eski.kapat();
     }
     let masaustu = masaustu::giris_masaustu_adi().unwrap_or_else(|| "Default".into());
-    println!("Kalite: {} Mbit/s, {} fps, {} · ekran {} · masaüstü: {masaustu}", k.bitrate_mbit, k.fps,
-        if k.yukseklik == 0 { "tam çözünürlük".into() } else { format!("{}p", k.yukseklik) }, kd.ekran);
+    let cozunurluk = if k.yukseklik != 0 { format!("{}p", k.yukseklik) } else if turkce() { "tam çözünürlük".into() } else { "native".into() };
+    yaz!(stdout, "Quality: {} Mbit/s, {} fps, {} · screen {} · desktop: {}", "Kalite: {} Mbit/s, {} fps, {} · ekran {} · masaüstü: {}",
+        k.bitrate_mbit, k.fps, cozunurluk, kd.ekran, masaustu);
     kd.kalite = Some(k.clone());
     kd.masaustu = masaustu.clone();
     kd.baslangic = Some(Instant::now());
@@ -276,7 +326,7 @@ fn kodlayici_baslat(
     thread::spawn(move || {
         if let Err(e) = flv_oku(BufReader::new(cikis.unwrap()), &kuyruk, nesil) {
             if kuyruk.0.lock().unwrap().nesil == nesil {
-                println!("ffmpeg akışı kesildi: {e}");
+                yaz!(stdout, "ffmpeg stream ended: {}", "ffmpeg akışı kesildi: {}", e);
             }
         }
     });
