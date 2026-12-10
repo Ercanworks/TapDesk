@@ -56,7 +56,7 @@ For direct connections on your home network, that network has to be private too,
 
 1. Install `TapDesk.apk` from [Releases](../../releases).
 2. Enter the PC's address and the password. On the same Wi-Fi, **Search network** lists the PCs it finds;
-   tap one to fill in its address. Otherwise use the PC's Tailscale IP (`100.x.y.z`).
+   tap one to connect to it directly (your saved settings stay as they are). Otherwise use the PC's Tailscale IP (`100.x.y.z`).
 3. To use embedded Tailscale, tick **"Connect with embedded Tailscale"** and sign in once with
    **"Sign in with Tailscale"**. The phone appears in your tailnet as `tapdesk-phone`.
 4. Pick a quality level (**Auto** adapts to the connection) and tap **Connect**.
